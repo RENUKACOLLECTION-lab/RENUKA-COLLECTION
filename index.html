@@ -228,7 +228,7 @@ function toDb(p) {
   status: "Awaiting order confirmation"
 };
     orders.unshift(order);persist();
-    const message=[`Hello ${settings.name||"Store"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; weight_grams ${x.deliveryCharges*x.qty}`),"",`Products subtotal: ${money(subtotal)}`,
+    const message=[`Hello ${settings.name||"Store"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; weight_grams ${x.deliveryCharges*x.qty} g`),"",`Products subtotal: ${money(subtotal)}`,
 `Delivery charges: ${money(deliveryChargesTotal)}`,
 `Total including delivery charges: ${money(grandTotal)}`,,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel delivery weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
     if(STORE_WHATSAPP && /^\d{8,15}$/.test(STORE_WHATSAPP)){
