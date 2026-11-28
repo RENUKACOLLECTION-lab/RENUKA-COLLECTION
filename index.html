@@ -100,7 +100,9 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
     <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
     <h3 id="productFormTitle">Add a product</h3><form id="productForm">
       <input type="hidden" id="editProductId">
-      <div class="admin-grid"><div class="field"><label for="pName">Product name *</label><input id="pName" required maxlength="80"></div><div class="field"><label for="pPrice">Price in ₹ *</label><input id="pPrice" type="number" required></div><div class="field"><label for="pDeliveryCharges">Item weight (grams) *</label><input id="pDeliveryCharges" type="number" min="1" max="35000" step="1" required placeholder="Product only; packing added later"></div><div class="field"><label for="pCategory">Category *</label><input id="pCategory" required maxlength="40" placeholder="Craft supplies"></div><div class="field"><label for="pEmoji">Emoji</label><input id="pEmoji" maxlength="8" placeholder="🧵"></div></div>
+      <div class="admin-grid"><div class="field"><label for="pName">Product name *</label><input id="pName" required maxlength="80"></div><div class="field"><label for="pPrice">Price in ₹ *</label><input id="pPrice" type="number" required></div><div class="field"><label for="pDeliveryCharges">Delivery charges (₹) *</label><input id="pDeliveryCharges" type="number"
+       min="0" step="0.01" required
+       placeholder="Enter delivery charge in ₹"></div><div class="field"><label for="pCategory">Category *</label><input id="pCategory" required maxlength="40" placeholder="Craft supplies"></div><div class="field"><label for="pEmoji">Emoji</label><input id="pEmoji" maxlength="8" placeholder="🧵"></div></div>
       <div class="field"><label for="pImage">Product image (optional)</label><div id="imageDropZone" class="dropzone" role="button" tabindex="0" aria-label="Drop a product image or click to choose"><strong>🖼️ Drag and drop an image here</strong><span>or click to choose a file</span><small>JPG, PNG, or WebP · max 8 MB · image is compressed in this browser</small><input id="pImageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div><img id="pImagePreview" class="image-preview" alt="Selected product image preview"><input id="pImage" type="hidden"><button id="clearImageBtn" class="btn btn-outline hidden" type="button" style="margin-top:8px">Remove image</button><p class="small-note">Images are uploaded to the shared <code>product-images</code> storage bucket when you save the product. Supabase must be configured first.</p></div>
       <div class="field"><label for="pDescription">Description</label><textarea id="pDescription" maxlength="250"></textarea></div>
       <button class="btn btn-primary" type="submit" id="saveProductBtn">Save product</button> <button class="btn btn-outline hidden" type="button" id="cancelEdit">Cancel edit</button>
@@ -159,7 +161,7 @@ function toDb(p) {
     id: p.id,
     name: p.name,
     price: p.price,
-    delivery_charges: Number(p.deliveryCharges || 0),
+    deliveryCharges: Number(row.delivery_charges || 0),
     category: p.category,
     emoji: p.emoji,
     image_url: p.image || null,
@@ -205,10 +207,30 @@ function toDb(p) {
     if(!name||!phone||!address||!/^\d{6}$/.test(pincode)){toast("Enter name, phone, full address and a valid 6-digit PIN code.");return}
     if(!/^[+\d\s()-]{7,15}$/.test(phone)){toast("Please enter a valid phone number.");return}
     const subtotal=lines.reduce((s,x)=>s+x.p.price*x.qty,0);
-    const itemDeliveryCharges=lines.reduce((s,x)=>s+Number(x.p.deliveryCharges||0)*x.qty,0);
-    const order={id:"RC"+Date.now().toString().slice(-8),date:new Date().toISOString(),name,phone,address,pincode,note,items:lines.map(x=>({name:x.p.name,price:x.p.price,qty:x.qty,deliveryCharges:Number(x.p.deliveryCharges||0)})),subtotal,itemDeliveryCharges,status:"Awaiting postage quote"};
+    const deliveryChargesTotal = lines.reduce(   (sum, item) =>     sum + Number(item.p.deliveryCharges || 0) * item.qty,   0 );  const grandTotal = subtotal + deliveryChargesTotal;
+    const order = {
+  id: "RC" + Date.now().toString().slice(-8),
+  date: new Date().toISOString(),
+  name,
+  phone,
+  address,
+  pincode,
+  note,
+  items: lines.map(x => ({
+    name: x.p.name,
+    price: x.p.price,
+    qty: x.qty,
+    deliveryCharges: Number(x.p.deliveryCharges || 0)
+  })),
+  subtotal,
+  deliveryChargesTotal,
+  grandTotal,
+  status: "Awaiting order confirmation"
+};
     orders.unshift(order);persist();
-    const message=[`Hello ${settings.name||"Store"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; item weight ${x.deliveryCharges*x.qty} g`),"",`Products subtotal: ${money(subtotal)}`,`Approximate item weight (without packing): ${itemDeliveryCharges} g`,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel delivery weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
+    const message=[`Hello ${settings.name||"Store"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; item weight ${x.deliveryCharges*x.qty} g`),"",`Products subtotal: ${money(subtotal)}`,
+`Delivery charges: ${money(deliveryChargesTotal)}`,
+`Total including delivery charges: ${money(grandTotal)}`,,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel delivery weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
     if(STORE_WHATSAPP && /^\d{8,15}$/.test(STORE_WHATSAPP)){
       window.open("https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
       toast("Order request prepared. Send it in WhatsApp.");
@@ -252,7 +274,7 @@ function toDb(p) {
   $("productForm").addEventListener("submit",async e=>{
     e.preventDefault();if(!adminUnlocked||!db)return;
     const oldId=$("editProductId").value;const p={id:oldId||("p-"+crypto.randomUUID()),name:$("pName").value.trim(),price:Number($("pPrice").value),deliveryCharges:Number($("pDeliveryCharges").value),category:$("pCategory").value.trim(),emoji:$("pEmoji").value.trim()||"🛍️",image:$("pImage").value.trim(),description:$("pDescription").value.trim()};
-    if(!p.name||!p.category||!Number.isFinite(p.price)||p.price<0||!Number.isFinite(p.deliveryCharges)||p.deliveryCharges<1){toast("Check product name, price and item delivery weight.");return}
+    if (   !p.name ||   !p.category ||   !Number.isFinite(p.price) ||   p.price < 0 ||   !Number.isFinite(p.deliveryCharges) ||   p.deliveryCharges < 0 ) {   toast("Check the product name, price and delivery charges.");   return; }
     if(p.image&&!/^https?:\/\//i.test(p.image)&&!/^data:image\/(jpeg|png|webp);base64,/i.test(p.image)){toast("Choose an image file or use an http/https image URL.");return}
     const button=$("saveProductBtn");button.disabled=true;button.textContent="Saving to cloud…";
     try{p.image=await uploadImageIfNeeded(p.image,p.id);const {error}=await db.from("products").upsert(toDb(p),{onConflict:"id"});if(error)throw error;await loadProducts();resetProductForm();activeCategory="All";renderFilters();renderProducts();renderAdminProducts();toast(oldId?"Product updated for all visitors.":"Product saved to cloud for all visitors.")}
@@ -260,7 +282,7 @@ function toDb(p) {
     finally{button.disabled=false;button.textContent=$("editProductId").value?"Update product":"Save product"}
   });
   function renderAdminProducts(){
-    $("adminProductList").innerHTML=products.length?products.map(p=>`<div class="admin-row"><div><strong>${safe(p.name)}</strong><div class="muted">${money(p.price)} · ${safe(p.category)} · ${Number(p.deliveryCharges||0)} g/item</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button class="btn btn-light" data-edit="${safe(p.id)}">Edit</button><button class="danger" data-delete="${safe(p.id)}">Delete</button></div></div>`).join(""):`<p class="muted">No products yet.</p>`;
+    $("adminProductList").innerHTML=products.length?products.map(p=>`<div class="admin-row"><div><strong>${safe(p.name)}</strong><div class="muted">${money(p.price)} · ${safe(p.category)} · Delivery: ${money(p.deliveryCharges)} per item</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button class="btn btn-light" data-edit="${safe(p.id)}">Edit</button><button class="danger" data-delete="${safe(p.id)}">Delete</button></div></div>`).join(""):`<p class="muted">No products yet.</p>`;
     $("adminProductList").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const p=products.find(x=>x.id===b.dataset.edit);if(!p)return;$("editProductId").value=p.id;$("pName").value=p.name;$("pPrice").value=p.price;$("pDeliveryCharges").value=p.deliveryCharges||1;$("pCategory").value=p.category;$("pEmoji").value=p.emoji||"";$("pImage").value=p.image||"";setImagePreview(p.image||"");$("pDescription").value=p.description||"";$("productFormTitle").textContent="Edit product";$("saveProductBtn").textContent="Update product";$("cancelEdit").classList.remove("hidden");$("productFormTitle").scrollIntoView({behavior:"smooth",block:"start"})});
     $("adminProductList").querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===b.dataset.delete);if(!p||!confirm(`Delete "${p.name}" from the shared store?`))return;const {error}=await db.from("products").delete().eq("id",p.id);if(error){toast("Delete failed: check admin role and database policies.");console.error(error);return}delete cart[p.id];persist();await loadProducts();renderCart();renderAdminProducts();toast("Product deleted for all visitors.")});
   }
