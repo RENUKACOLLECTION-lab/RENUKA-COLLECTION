@@ -155,20 +155,22 @@ function fromDb(row) {
   };
 }
 
-// Save a product to Supabase
+
 function toDb(p) {
   return {
     id: p.id,
     name: p.name,
     price: p.price,
-    deliveryCharges: Number(row.delivery_charges || 0),
+    delivery_charges: Number(p.delivery_Charges || 0),
     category: p.category,
     emoji: p.emoji,
     image_url: p.image || null,
     description: p.description || "",
     is_active: true
   };
-}  async function loadProducts(){if(!db){products=read("renuka_products_v1",defaults);toast("Cloud not configured yet. Follow SETUP.md to connect Supabase.");renderFilters();renderProducts();return}const { data, error } = await db
+}
+
+  async function loadProducts(){if(!db){products=read("renuka_products_v1",defaults);toast("Cloud not configured yet. Follow SETUP.md to connect Supabase.");renderFilters();renderProducts();return}const { data, error } = await db
   .from("products")
   .select("id,name,price,delivery_charges,category,emoji,image_url,description,is_active")
   .eq("is_active", true)
