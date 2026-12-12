@@ -295,5 +295,315 @@ function toDb(p) {
   if(!cloudReady){console.warn("Renuka Collection: configure supabase-config.js before using cloud admin.");const n=document.createElement("div");n.className="notice";n.style.maxWidth="1116px";n.style.margin="14px auto";n.innerHTML="<strong>Setup required:</strong> Cloud storage is not connected yet. The store will use demo products until you configure <code>supabase-config.js</code>. Follow <code>SETUP.md</code> before publishing.";document.querySelector(".hero").after(n)}
 })();
 </script>
+ 
+<!-- RENUKA AI SHOPPING ASSISTANT -->
+<style>
+  #renuka-ai-launcher {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 9998;
+    border: 0;
+    border-radius: 999px;
+    background: #252525;
+    color: #f6d889;
+    padding: 14px 19px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 5px 22px #0003;
+  }
+
+  #renuka-ai-panel {
+    position: fixed;
+    right: 20px;
+    bottom: 82px;
+    z-index: 9999;
+    width: min(370px, calc(100vw - 28px));
+    height: min(540px, calc(100dvh - 115px));
+    background: #fff;
+    color: #252525;
+    border: 1px solid #e8e2d6;
+    border-radius: 18px;
+    box-shadow: 0 12px 45px #0003;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+  }
+
+  #renuka-ai-panel.open {
+    display: flex;
+  }
+
+  .renuka-ai-header {
+    padding: 15px;
+    background: #252525;
+    color: #f6d889;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .renuka-ai-header strong {
+    display: block;
+    font-size: 16px;
+  }
+
+  .renuka-ai-header small {
+    display: block;
+    margin-top: 4px;
+    color: #eee2c7;
+    font-size: 12px;
+  }
+
+  #renuka-ai-close {
+    border: 0;
+    background: transparent;
+    color: white;
+    font-size: 25px;
+    cursor: pointer;
+  }
+
+  #renuka-ai-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 13px;
+    background: #faf9f6;
+  }
+
+  .renuka-ai-bubble {
+    width: fit-content;
+    max-width: 88%;
+    padding: 10px 12px;
+    margin: 0 0 10px;
+    border-radius: 13px;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .renuka-ai-bubble.bot {
+    background: #fff;
+    border: 1px solid #e9e3d8;
+  }
+
+  .renuka-ai-bubble.user {
+    margin-left: auto;
+    background: #252525;
+    color: white;
+  }
+
+  #renuka-ai-form {
+    display: flex;
+    gap: 8px;
+    padding: 11px;
+    border-top: 1px solid #eee;
+    background: white;
+  }
+
+  #renuka-ai-input {
+    min-width: 0;
+    flex: 1;
+    padding: 11px;
+    border: 1px solid #ddd;
+    border-radius: 11px;
+    font-size: 14px;
+  }
+
+  #renuka-ai-send {
+    padding: 0 14px;
+    border: 0;
+    border-radius: 11px;
+    background: #252525;
+    color: #f6d889;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  #renuka-ai-send:disabled {
+    opacity: .5;
+    cursor: wait;
+  }
+
+  .renuka-ai-note {
+    padding: 0 12px 9px;
+    color: #777;
+    background: white;
+    font-size: 10px;
+  }
+
+  @media (max-width: 480px) {
+    #renuka-ai-launcher {
+      right: 12px;
+      bottom: 12px;
+    }
+
+    #renuka-ai-panel {
+      right: 10px;
+      bottom: 72px;
+      width: calc(100vw - 20px);
+      height: min(570px, calc(100dvh - 95px));
+    }
+  }
+</style>
+
+<button id="renuka-ai-launcher"
+        type="button"
+        aria-expanded="false"
+        aria-controls="renuka-ai-panel">
+  ✨ Ask Renuka AI
+</button>
+
+<section id="renuka-ai-panel"
+         role="dialog"
+         aria-label="Renuka Collection AI assistant">
+  <header class="renuka-ai-header">
+    <div>
+      <strong>✨ Renuka AI</strong>
+      <small>Your shopping assistant</small>
+    </div>
+    <button id="renuka-ai-close"
+            type="button"
+            aria-label="Close chat">×</button>
+  </header>
+
+  <div id="renuka-ai-messages" aria-live="polite">
+    <div class="renuka-ai-bubble bot">
+      Hello! 👋 I'm Renuka AI. Ask me about products, prices, or craft supplies.
+    </div>
+  </div>
+
+  <form id="renuka-ai-form">
+    <input id="renuka-ai-input"
+           type="text"
+           maxlength="1200"
+           placeholder="Ask about a product..."
+           aria-label="Your message"
+           autocomplete="off"
+           required>
+    <button id="renuka-ai-send" type="submit">Send</button>
+  </form>
+
+  <div class="renuka-ai-note">
+    AI answers may be inaccurate. Confirm final prices and delivery with the store.
+  </div>
+</section>
+
+<script>
+(() => {
+  // REPLACE this value with your actual deployed Worker URL.
+  const AI_ENDPOINT =
+    "https://renuka-ai.YOUR-SUBDOMAIN.workers.dev";
+
+  const launcher = document.getElementById("renuka-ai-launcher");
+  const panel = document.getElementById("renuka-ai-panel");
+  const closeButton = document.getElementById("renuka-ai-close");
+  const messagesBox = document.getElementById("renuka-ai-messages");
+  const form = document.getElementById("renuka-ai-form");
+  const input = document.getElementById("renuka-ai-input");
+  const sendButton = document.getElementById("renuka-ai-send");
+
+  // Conversation stays in this browser tab; it is not saved to a database.
+  const history = [];
+  let busy = false;
+
+  function addBubble(text, who) {
+    const bubble = document.createElement("div");
+    bubble.className = "renuka-ai-bubble " + who;
+    // textContent prevents AI replies from being treated as HTML.
+    bubble.textContent = text;
+    messagesBox.appendChild(bubble);
+    messagesBox.scrollTop = messagesBox.scrollHeight;
+    return bubble;
+  }
+
+  launcher.addEventListener("click", () => {
+    const isOpen = panel.classList.toggle("open");
+    launcher.setAttribute("aria-expanded", String(isOpen));
+    if (isOpen) input.focus();
+  });
+
+  closeButton.addEventListener("click", () => {
+    panel.classList.remove("open");
+    launcher.setAttribute("aria-expanded", "false");
+    launcher.focus();
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message = input.value.trim();
+    if (!message || busy) return;
+
+    if (
+      AI_ENDPOINT.includes("YOUR-SUBDOMAIN") ||
+      !AI_ENDPOINT.startsWith("https://")
+    ) {
+      addBubble(
+        "The AI assistant has not been connected yet. Please try again later.",
+        "bot"
+      );
+      return;
+    }
+
+    busy = true;
+    sendButton.disabled = true;
+    input.disabled = true;
+    addBubble(message, "user");
+    input.value = "";
+
+    const loading = addBubble("Thinking…", "bot");
+
+    try {
+      const response = await fetch(AI_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message,
+          history: history.slice(-8)
+        })
+      });
+
+      const result = await response.json();
+      loading.remove();
+
+      if (!response.ok) {
+        throw new Error(result.error || "The AI service is unavailable.");
+      }
+
+      if (typeof result.answer !== "string") {
+        throw new Error("The AI returned an unexpected response.");
+      }
+
+      addBubble(result.answer, "bot");
+
+      history.push(
+        { role: "user", content: message },
+        { role: "assistant", content: result.answer }
+      );
+
+      // Bound the local conversation history.
+      if (history.length > 8) history.splice(0, history.length - 8);
+    } catch (error) {
+      loading.remove();
+      console.error("Renuka AI error:", error);
+      addBubble(
+        "Sorry, I couldn't connect to the AI right now. Please try again later.",
+        "bot"
+      );
+    } finally {
+      busy = false;
+      sendButton.disabled = false;
+      input.disabled = false;
+      input.focus();
+    }
+  });
+})();
+</script>
+<!-- END RENUKA AI -->
+
 </body>
 </html>
