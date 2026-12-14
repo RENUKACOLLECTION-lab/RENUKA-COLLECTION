@@ -46,6 +46,14 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
 
 
 @media(max-width:420px){.brand h1{font-size:15px}.head-actions{gap:5px}.cart-btn{font-size:12px}.product-grid{gap:9px}.price-row{align-items:flex-start;flex-direction:column}.add-btn{width:100%}.section-head{align-items:flex-start;flex-direction:column}}
+
+.coupon-box{margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fafafa}
+.coupon-box h3{margin:0 0 10px;font-size:16px}
+.coupon-controls{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.coupon-controls input{flex:1;min-width:130px;padding:10px 12px;border:1px solid #d5dce8;border-radius:9px;text-transform:uppercase}
+.coupon-summary{display:grid;gap:7px;margin:12px 0;padding:12px;background:#f7f8f9;border-radius:10px;font-size:14px}
+.coupon-summary-row{display:flex;justify-content:space-between;gap:10px}
+.coupon-saving{color:#087443;font-weight:800}
 </style>
 </head>
 <body>
@@ -78,7 +86,15 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
 
 <div class="overlay" id="cartOverlay" aria-hidden="true"><aside class="drawer" role="dialog" aria-modal="true" aria-label="Shopping cart">
   <div class="drawer-head"><h2>Your cart 🛒</h2><button class="close" id="cartClose" aria-label="Close cart">×</button></div>
-  <div id="cartItems" class="cart-items"></div><div class="cart-total"><span>Total</span><span id="cartTotal">₹0</span></div>
+  <div id="cartItems" class="cart-items"></div>
+  <div class="coupon-box" aria-label="Coupon code">
+    <h3>Have a coupon? 🎟️</h3>
+    <div class="coupon-controls"><input id="couponCodeInput" maxlength="30" autocomplete="off" placeholder="Enter coupon code" aria-label="Coupon code"><button class="btn btn-primary" id="applyCouponBtn" type="button">Apply</button><button class="btn btn-outline" id="clearCouponBtn" type="button">Remove</button></div>
+    <p id="couponStatus" class="small-note" aria-live="polite">Apply a valid coupon to discount eligible product subtotal. Delivery/postage is not discounted.</p>
+  </div>
+  <div class="cart-total"><span>Products subtotal</span><span id="cartSubtotal">₹0</span></div>
+  <div class="cart-total" id="cartDiscountRow" style="display:none"><span>Coupon <strong id="cartCouponLabel"></strong></span><span id="cartDiscount" class="coupon-saving">−₹0</span></div>
+  <div class="cart-total"><span>Total after coupon</span><span id="cartTotal">₹0</span></div>
   <div class="checkout"><h3>Home delivery by post 📦</h3>
     <div class="notice">First send an order request. We will weigh the packed parcel and check the official India Post postage calculator for your destination PIN code. We will then message you the final amount and UPI details. Pay separately in your UPI app; we dispatch only after payment is verified.</div>
     <form id="checkoutForm">
@@ -109,6 +125,21 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
     </form>
     <h3 style="margin-top:24px">Manage products</h3><div id="adminProductList" class="admin-list"></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+    <h3>Coupon offers 🎟️</h3>
+    <p class="small-note">Create percentage coupons. Customers apply them in the cart. Coupons discount product subtotal only; postage/delivery is excluded. WhatsApp requests are not automatic paid orders, so confirm the code and discount before accepting payment.</p>
+    <form id="couponAdminForm">
+      <div class="admin-grid">
+        <div class="field"><label for="adminCouponCode">Coupon code *</label><input id="adminCouponCode" required maxlength="30" pattern="[A-Za-z0-9_-]{3,30}" placeholder="WELCOME10" autocomplete="off"></div>
+        <div class="field"><label for="adminCouponPercent">Discount percent *</label><input id="adminCouponPercent" type="number" min="0.01" max="100" step="0.01" required placeholder="10"></div>
+        <div class="field"><label for="adminCouponMinimum">Minimum product subtotal (₹)</label><input id="adminCouponMinimum" type="number" min="0" step="0.01" value="0"></div>
+        <div class="field"><label for="adminCouponMaxDiscount">Maximum discount (₹, optional)</label><input id="adminCouponMaxDiscount" type="number" min="0.01" step="0.01" placeholder="No cap"></div>
+        <div class="field"><label for="adminCouponStarts">Starts at (optional)</label><input id="adminCouponStarts" type="datetime-local"></div>
+        <div class="field"><label for="adminCouponExpires">Expires at (optional)</label><input id="adminCouponExpires" type="datetime-local"></div>
+      </div>
+      <button class="btn btn-primary" id="createCouponBtn" type="submit">Create coupon</button>
+    </form>
+    <div id="adminCouponList" class="admin-list"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
     <h3>Find local orders by phone</h3><div class="field"><label for="orderPhoneSearch">Customer phone number</label><input id="orderPhoneSearch" placeholder="Enter phone number"></div><button class="btn btn-outline" id="searchOrdersBtn" type="button">Search orders</button><div id="ordersResults"></div>
     <p class="small-note">Order history remains local in this starter. WhatsApp messages sent from other devices are not automatically stored as database orders.</p>
     <button class="btn btn-outline" id="exportDataBtn" type="button">Export local orders/settings (JSON)</button> <button class="btn btn-outline" id="logoutAdmin" type="button">Lock admin</button>
@@ -121,6 +152,7 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
 (() => {
   "use strict";
   const STORE_WHATSAPP="919273363111"; // +91 92733 63111 — fixed store contact
+  const COUPON_API_URL="https://renuka-ai-backend.vercel.app/api/coupons/validate";
   const KEY_CART="renuka_cart_v1", KEY_SETTINGS="renuka_settings_v1", KEY_ORDERS="renuka_orders_v1";
   const CLOUD_CONFIG=window.RENUKA_SUPABASE_CONFIG||{};
   const cloudReady=!!(window.supabase&&CLOUD_CONFIG.url&&CLOUD_CONFIG.anonKey&&!String(CLOUD_CONFIG.url).includes("YOUR_PROJECT" )&&!String(CLOUD_CONFIG.anonKey).includes("YOUR_SUPABASE"));
@@ -137,7 +169,7 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
   ];
   const $=id=>document.getElementById(id);
   const read=(key,fallback)=>{try{const v=JSON.parse(localStorage.getItem(key));return v===null?fallback:v}catch{return fallback}};
-  let products=defaults.map(p=>({...p})), cart=read(KEY_CART,{}), settings=read(KEY_SETTINGS,{name:"Renuka Collection",whatsapp:STORE_WHATSAPP,upiId:""}), orders=read(KEY_ORDERS,[]), activeCategory="All", adminUnlocked=false, toastTimer, currentUser=null;
+  let products=defaults.map(p=>({...p})), cart=read(KEY_CART,{}), settings=read(KEY_SETTINGS,{name:"Renuka Collection",whatsapp:STORE_WHATSAPP,upiId:""}), orders=read(KEY_ORDERS,[]), activeCategory="All", adminUnlocked=false, toastTimer, currentUser=null, appliedCoupon=null, couponBusy=false;
   const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
   const safe=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const persist=()=>{localStorage.setItem(KEY_CART,JSON.stringify(cart));localStorage.setItem(KEY_SETTINGS,JSON.stringify(settings));localStorage.setItem(KEY_ORDERS,JSON.stringify(orders))};
@@ -188,16 +220,56 @@ function toDb(p) {
     $("productGrid").innerHTML=list.length?list.map(p=>`<article class="product"><div class="product-img">${p.image?`<img loading="lazy" src="${safe(p.image)}" alt="${safe(p.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><div class="product-placeholder" style="display:none">${safe(p.emoji||"🛍️")}</div>`:`<div class="product-placeholder">${safe(p.emoji||"🛍️")}</div>`}</div><div class="product-info"><div class="product-category">${safe(p.category)}</div><h3>${safe(p.name)}</h3><p class="product-desc">${safe(p.description||"")}</p><div class="price-row"><span class="price">${money(p.price)}</span><button class="add-btn" data-add="${safe(p.id)}">+ Add</button></div></div></article>`).join(""):`<div class="empty"><div style="font-size:35px">🔎</div><h3>No products found</h3><p>Try another search or category.</p></div>`;
     $("productGrid").querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>addToCart(b.dataset.add)));
   }
-  function addToCart(id){if(!products.some(p=>p.id===id))return;cart[id]=(cart[id]||0)+1;persist();renderCart();toast("Added to cart ✓")}
+  function clearAppliedCoupon(message=""){
+    appliedCoupon=null;
+    const status=$("couponStatus");
+    if(status)status.textContent=message||"Apply a valid coupon to discount eligible product subtotal. Delivery/postage is not discounted.";
+  }
+  async function validateCouponOnServer(code){
+    const lines=cartLines();
+    if(!lines.length)throw new Error("Add products to your cart first.");
+    const response=await fetch(COUPON_API_URL,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({code,items:lines.map(({p,qty})=>({id:String(p.id),qty}))})
+    });
+    let data={};try{data=await response.json()}catch{}
+    if(!response.ok||data.valid!==true)throw new Error(data.error||"This coupon could not be validated.");
+    return data;
+  }
+  async function applyCouponFromCart(){
+    if(couponBusy)return;
+    const code=$("couponCodeInput").value.trim().toUpperCase();
+    if(!code){clearAppliedCoupon("Enter a coupon code first.");renderCart();return;}
+    couponBusy=true;$("applyCouponBtn").disabled=true;$("applyCouponBtn").textContent="Checking…";
+    try{
+      const result=await validateCouponOnServer(code);
+      appliedCoupon=result;
+      $("couponCodeInput").value=result.code;
+      $("couponStatus").textContent=`${result.code} applied: ${result.discount_percent}% off. You save ${money(result.discount_amount)} on products. Store will confirm the offer before payment.`;
+      renderCart();toast("Coupon applied ✓");
+    }catch(error){clearAppliedCoupon(error.message||"Coupon validation failed.");renderCart();}
+    finally{couponBusy=false;$("applyCouponBtn").disabled=false;$("applyCouponBtn").textContent="Apply";}
+  }
+  $("applyCouponBtn").addEventListener("click",applyCouponFromCart);
+  $("couponCodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyCouponFromCart()}});
+  $("clearCouponBtn").addEventListener("click",()=>{ $("couponCodeInput").value="";clearAppliedCoupon();renderCart();toast("Coupon removed."); });
+  function addToCart(id){if(!products.some(p=>p.id===id))return;clearAppliedCoupon("Cart changed. Apply your coupon again.");cart[id]=(cart[id]||0)+1;persist();renderCart();toast("Added to cart ✓")}
   function cartCount(){return Object.values(cart).reduce((a,n)=>a+Number(n||0),0)}
   function cartLines(){return Object.entries(cart).map(([id,qty])=>({p:products.find(p=>p.id===id),qty:Number(qty)})).filter(x=>x.p&&x.qty>0)}
   function renderCart(){
     $("cartCount").textContent=cartCount();const lines=cartLines();
     $("cartItems").innerHTML=lines.length?lines.map(({p,qty})=>`<div class="cart-item"><div><h4>${safe(p.name)}</h4><div class="muted">${money(p.price)} each</div><div class="qty"><button data-minus="${safe(p.id)}" aria-label="Decrease quantity">−</button><span>${qty}</span><button data-plus="${safe(p.id)}" aria-label="Increase quantity">+</button><button data-remove="${safe(p.id)}" class="danger">Remove</button></div></div><strong>${money(p.price*qty)}</strong></div>`).join(""):`<div class="empty"><div style="font-size:35px">🛒</div><h3>Your cart is empty</h3><p>Add a few products to get started.</p></div>`;
-    $("cartTotal").textContent=money(lines.reduce((s,x)=>s+x.p.price*x.qty,0));
-    $("cartItems").querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>{cart[b.dataset.minus]--;if(cart[b.dataset.minus]<=0)delete cart[b.dataset.minus];persist();renderCart()});
-    $("cartItems").querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{cart[b.dataset.plus]++;persist();renderCart()});
-    $("cartItems").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{delete cart[b.dataset.remove];persist();renderCart()});
+    const subtotal=lines.reduce((sum,x)=>sum+x.p.price*x.qty,0);
+    const discount=appliedCoupon?Math.min(subtotal,Number(appliedCoupon.discount_amount)||0):0;
+    $("cartSubtotal").textContent=money(subtotal);
+    $("cartDiscountRow").style.display=appliedCoupon?"flex":"none";
+    $("cartCouponLabel").textContent=appliedCoupon?appliedCoupon.code:"";
+    $("cartDiscount").textContent="−"+money(discount);
+    $("cartTotal").textContent=money(Math.max(0,subtotal-discount));
+    $("cartItems").querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>{clearAppliedCoupon("Cart changed. Apply your coupon again.");cart[b.dataset.minus]--;if(cart[b.dataset.minus]<=0)delete cart[b.dataset.minus];persist();renderCart()});
+    $("cartItems").querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{clearAppliedCoupon("Cart changed. Apply your coupon again.");cart[b.dataset.plus]++;persist();renderCart()});
+    $("cartItems").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{clearAppliedCoupon("Cart changed. Apply your coupon again.");delete cart[b.dataset.remove];persist();renderCart()});
   }
   function openCart(){$("cartOverlay").classList.add("show");$("cartOverlay").setAttribute("aria-hidden","false")}
   function closeCart(){$("cartOverlay").classList.remove("show");$("cartOverlay").setAttribute("aria-hidden","true")}
@@ -209,7 +281,10 @@ function toDb(p) {
     if(!name||!phone||!address||!/^\d{6}$/.test(pincode)){toast("Enter name, phone, full address and a valid 6-digit PIN code.");return}
     if(!/^[+\d\s()-]{7,15}$/.test(phone)){toast("Please enter a valid phone number.");return}
     const subtotal=lines.reduce((s,x)=>s+x.p.price*x.qty,0);
-    const deliveryChargesTotal = lines.reduce(   (sum, item) =>     sum + Number(item.p.deliveryCharges || 0) * item.qty,   0 );  const grandTotal = subtotal + deliveryChargesTotal;
+    const couponDiscount=appliedCoupon?Math.min(subtotal,Number(appliedCoupon.discount_amount)||0):0;
+    const discountedSubtotal=Math.max(0,subtotal-couponDiscount);
+    const deliveryChargesTotal = lines.reduce((sum,item)=>sum+Number(item.p.deliveryCharges||0)*item.qty,0);
+    const grandTotal=discountedSubtotal+deliveryChargesTotal;
     const order = {
   id: "RC" + Date.now().toString().slice(-8),
   date: new Date().toISOString(),
@@ -225,14 +300,18 @@ function toDb(p) {
     deliveryCharges: Number(x.p.deliveryCharges || 0)
   })),
   subtotal,
+  couponCode: appliedCoupon?appliedCoupon.code:"",
+  couponDiscount,
+  discountedSubtotal,
   deliveryChargesTotal,
   grandTotal,
   status: "Awaiting order confirmation"
 };
     orders.unshift(order);persist();
     const message=[`Hello ${settings.name||"Store"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; weight_grams ${x.deliveryCharges*x.qty} g`),"",`Products subtotal: ${money(subtotal)}`,
-`Delivery charges: ${money(deliveryChargesTotal)}`,
-`Total including delivery charges: ${money(grandTotal)}`,,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel delivery weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
+...(appliedCoupon?[`Coupon code: ${appliedCoupon.code} (${appliedCoupon.discount_percent}% off)`,`Coupon discount: -${money(couponDiscount)}`,`Discounted product subtotal: ${money(discountedSubtotal)}`]:[]),
+`Delivery charges (confirm separately): ${money(deliveryChargesTotal)}`,
+`Total before any final postage quote: ${money(grandTotal)}`,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel delivery weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
     if(STORE_WHATSAPP && /^\d{8,15}$/.test(STORE_WHATSAPP)){
       window.open("https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
       toast("Order request prepared. Send it in WhatsApp.");
@@ -240,13 +319,13 @@ function toDb(p) {
       const blob=new Blob([message],{type:"text/plain"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`order-${order.id}.txt`;a.click();URL.revokeObjectURL(url);
       toast("Set the store WhatsApp number in Admin. Order request downloaded.");
     }
-    cart={};persist();renderCart();$("checkoutForm").reset();closeCart();
+    cart={};clearAppliedCoupon();$("couponCodeInput").value="";persist();renderCart();$("checkoutForm").reset();closeCart();
   });
   function openAdmin(){$("adminModal").classList.add("show");$("adminModal").scrollTop=0;if(adminUnlocked)showAdminPanel()}
   function closeAdmin(){$("adminModal").classList.remove("show")}
   $("adminOpen").onclick=openAdmin;$("adminClose").onclick=closeAdmin;$("adminModal").addEventListener("click",e=>{if(e.target===$("adminModal"))closeAdmin()});
   $("loginForm").addEventListener("submit",async e=>{e.preventDefault();if(!db){toast("Supabase is not configured. Follow SETUP.md first.");return}const email=$("adminEmail").value.trim(),password=$("adminPassword").value;const {data,error}=await db.auth.signInWithPassword({email,password});if(error){toast("Sign-in failed. Check email/password and Supabase setup.");return}currentUser=data.user;const {data:role,error:roleError}=await db.from("admin_users").select("user_id").eq("user_id",currentUser.id).maybeSingle();if(roleError||!role){await db.auth.signOut();currentUser=null;toast("This account is not authorized as a store admin.");return}adminUnlocked=true;$("adminPassword").value="";await showAdminPanel()});
-  async function showAdminPanel(){ $("adminLogin").classList.toggle("hidden",adminUnlocked);$("adminPanel").classList.toggle("hidden",!adminUnlocked);if(adminUnlocked){$("adminStoreName").value=settings.name||"";$("whatsappNumber").value=settings.whatsapp||"";$("upiId").value=settings.upiId||"";await loadProducts();renderAdminProducts()} }
+  async function showAdminPanel(){ $("adminLogin").classList.toggle("hidden",adminUnlocked);$("adminPanel").classList.toggle("hidden",!adminUnlocked);if(adminUnlocked){$("adminStoreName").value=settings.name||"";$("whatsappNumber").value=settings.whatsapp||"";$("upiId").value=settings.upiId||"";await loadProducts();renderAdminProducts();await loadAdminCoupons()} }
   $("logoutAdmin").onclick=async()=>{adminUnlocked=false;currentUser=null;if(db)await db.auth.signOut();showAdminPanel();toast("Admin signed out.")};
   $("settingsForm").addEventListener("submit",e=>{e.preventDefault();settings.name=$("adminStoreName").value.trim()||"Our Store";settings.whatsapp=STORE_WHATSAPP;settings.upiId=$("upiId").value.trim();persist();setStoreName();toast("Store settings saved.")});
   function resetProductForm(){ $("productForm").reset();if(typeof setImagePreview==="function")setImagePreview("");$("editProductId").value="";$("productFormTitle").textContent="Add a product";$("saveProductBtn").textContent="Save product";$("cancelEdit").classList.add("hidden") }
@@ -288,6 +367,32 @@ function toDb(p) {
     $("adminProductList").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const p=products.find(x=>x.id===b.dataset.edit);if(!p)return;$("editProductId").value=p.id;$("pName").value=p.name;$("pPrice").value=p.price;$("pDeliveryCharges").value=p.deliveryCharges||1;$("pCategory").value=p.category;$("pEmoji").value=p.emoji||"";$("pImage").value=p.image||"";setImagePreview(p.image||"");$("pDescription").value=p.description||"";$("productFormTitle").textContent="Edit product";$("saveProductBtn").textContent="Update product";$("cancelEdit").classList.remove("hidden");$("productFormTitle").scrollIntoView({behavior:"smooth",block:"start"})});
     $("adminProductList").querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===b.dataset.delete);if(!p||!confirm(`Delete "${p.name}" from the shared store?`))return;const {error}=await db.from("products").delete().eq("id",p.id);if(error){toast("Delete failed: check admin role and database policies.");console.error(error);return}delete cart[p.id];persist();await loadProducts();renderCart();renderAdminProducts();toast("Product deleted for all visitors.")});
   }
+  function localDateTimeToIso(value){return value?new Date(value).toISOString():null}
+  function resetCouponForm(){ $("couponAdminForm").reset();$("adminCouponMinimum").value="0"; }
+  async function loadAdminCoupons(){
+    if(!adminUnlocked||!db)return;
+    const {data,error}=await db.from("coupon_codes").select("id,code,discount_percent,min_order_amount,max_discount_amount,starts_at,expires_at,is_active,created_at").order("created_at",{ascending:false});
+    if(error){console.error("Coupon list error:",error);$("adminCouponList").innerHTML='<p class="muted">Could not load coupons. Run the coupon SQL migration and verify admin access.</p>';return;}
+    const rows=data||[];
+    $("adminCouponList").innerHTML=rows.length?rows.map(c=>`<div class="admin-row"><div><strong>${safe(c.code)}</strong><div class="muted">${Number(c.discount_percent)}% off · Minimum ${money(c.min_order_amount)}${c.max_discount_amount?` · Max save ${money(c.max_discount_amount)}`:""}</div><div class="muted">${c.expires_at?`Expires ${safe(new Date(c.expires_at).toLocaleString())}`:"No expiry"} · ${c.is_active?"Active":"Inactive"}</div></div><div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap"><button type="button" class="btn btn-light" data-coupon-toggle="${safe(c.id)}">${c.is_active?"Deactivate":"Activate"}</button><button type="button" class="danger" data-coupon-delete="${safe(c.id)}">Delete</button></div></div>`).join(""):'<p class="muted">No coupons created yet.</p>';
+    $("adminCouponList").querySelectorAll("[data-coupon-toggle]").forEach(button=>button.onclick=async()=>{if(!adminUnlocked)return;const row=rows.find(c=>c.id===button.dataset.couponToggle);if(!row)return;const {error}=await db.from("coupon_codes").update({is_active:!row.is_active}).eq("id",row.id);if(error){console.error(error);toast("Could not update coupon. Check RLS.");return}await loadAdminCoupons();toast("Coupon status updated.")});
+    $("adminCouponList").querySelectorAll("[data-coupon-delete]").forEach(button=>button.onclick=async()=>{if(!adminUnlocked)return;const row=rows.find(c=>c.id===button.dataset.couponDelete);if(!row||!confirm(`Delete coupon ${row.code}?`))return;const {error}=await db.from("coupon_codes").delete().eq("id",row.id);if(error){console.error(error);toast("Could not delete coupon. Check RLS.");return}await loadAdminCoupons();toast("Coupon deleted.")});
+  }
+  $("couponAdminForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(!adminUnlocked||!db||!currentUser){toast("Sign in as an authorized admin first.");return;}
+    const code=$("adminCouponCode").value.trim().toUpperCase();
+    const percent=Number($("adminCouponPercent").value),minimum=Number($("adminCouponMinimum").value||0),maxText=$("adminCouponMaxDiscount").value.trim();
+    const starts=localDateTimeToIso($("adminCouponStarts").value),expires=localDateTimeToIso($("adminCouponExpires").value);
+    if(!/^[A-Z0-9_-]{3,30}$/.test(code)||!Number.isFinite(percent)||percent<=0||percent>100||!Number.isFinite(minimum)||minimum<0||(maxText&&(!Number.isFinite(Number(maxText))||Number(maxText)<=0))){toast("Check coupon code, percent and minimum/maximum amounts.");return;}
+    if(starts&&expires&&new Date(expires)<=new Date(starts)){toast("Expiry must be later than the start time.");return;}
+    const payload={code,discount_percent:percent,min_order_amount:minimum,max_discount_amount:maxText?Number(maxText):null,is_active:true,created_by:currentUser.id};
+    if(starts)payload.starts_at=starts;if(expires)payload.expires_at=expires;
+    const button=$("createCouponBtn");button.disabled=true;button.textContent="Saving…";
+    try{const {error}=await db.from("coupon_codes").insert(payload);if(error)throw error;resetCouponForm();await loadAdminCoupons();toast("Coupon created and active.");}
+    catch(error){console.error("Coupon create error:",error);toast(error.code==="23505"?"That coupon code already exists.":"Coupon save failed. Check SQL migration and admin RLS.");}
+    finally{button.disabled=false;button.textContent="Create coupon";}
+  });
+
   $("searchOrdersBtn").onclick=()=>{if(!adminUnlocked)return;const q=$("orderPhoneSearch").value.replace(/\D/g,"");const found=orders.filter(o=>o.phone.replace(/\D/g,"").includes(q)&&q);$("ordersResults").innerHTML=found.length?found.map(o=>`<div class="order-card"><div style="display:flex;justify-content:space-between;gap:8px"><strong>${safe(o.id)}</strong><span class="badge">Local record</span></div><p><strong>${safe(o.name)}</strong> · ${safe(o.phone)}</p><p>${safe(o.address)}</p><p>${o.items.map(x=>`${safe(x.name)} × ${x.qty}`).join("<br>")}</p><p>PIN: ${safe(o.pincode||"")} · Item deliveryCharges: ${Number(o.itemDeliveryCharges||0)} g · Status: ${safe(o.status||"")}</p><strong>Products subtotal: ${money(o.subtotal||o.total||0)}</strong><p class="muted">${new Date(o.date).toLocaleString()}</p></div>`).join(""):`<p class="muted">No local orders found for that phone number. Only orders placed in this browser can appear here.</p>`};
   $("exportDataBtn").onclick=()=>{if(!adminUnlocked)return;const data={products,settings,orders};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="renuka-store-backup.json";a.click();URL.revokeObjectURL(url);toast("Local data exported.")};
   document.querySelectorAll("[data-feedback]").forEach(b=>b.addEventListener("click",()=>{const msg=`Renuka Collection website feedback: ${b.dataset.feedback}`;window.open("https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(msg),"_blank","noopener,noreferrer")}));
