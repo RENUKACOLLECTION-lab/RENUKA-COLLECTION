@@ -73,6 +73,12 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
 .gift-icon{font-size:64px;display:inline-block;animation:gift-bob 1.8s ease-in-out infinite}
 @keyframes gift-bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)}}
 @media(max-width:650px){.wow-section{grid-template-columns:1fr;padding:0 15px}.wow-card{padding:21px}.wow-controls,.wow-results{grid-template-columns:1fr}}
+
+.golden-answer{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border:1px solid #dfd4b7;border-radius:10px;background:#fffdf7;color:#30291d;cursor:pointer;font-weight:600}
+.golden-answer:has(input:checked){border-color:#a9822d;background:#fff3ce;box-shadow:0 0 0 2px #e7ce8d55}
+.golden-answer input{accent-color:#9a7835}
+.golden-answer:disabled{opacity:.7;cursor:default}
+
 </style>
 </head>
 <body>
@@ -108,7 +114,7 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
     <div class="wow-emoji" aria-hidden="true">🎁</div>
     <div class="wow-kicker">A little mystery</div>
     <h2>Golden Surprise Box</h2>
-    <p>Open a golden surprise, then ask the store about today's available offer. Only valid store-issued coupon codes can discount your cart.</p>
+    <p>Sign in, solve today's quiz, and unlock a private golden reward if an eligible offer is available.</p>
     <button class="btn" type="button" id="openGoldenSurprise">Open your surprise 🎁</button>
   </article>
 </section>
@@ -153,11 +159,16 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="runMagicFinder" type="button">Find matches</button><button class="btn btn-outline" id="magicShowAll" type="button">Show all products</button></div>
   <div id="magicFinderResults" class="wow-results" aria-live="polite"><p class="muted">Choose your preferences and tap “Find matches”.</p></div>
 </section></div>
-<div class="modal-wrap" id="goldenSurpriseModal"><section class="modal" role="dialog" aria-modal="true" aria-label="Golden Surprise Box" style="max-width:520px;text-align:center">
+<div class="modal-wrap" id="goldenSurpriseModal"><section class="modal" role="dialog" aria-modal="true" aria-label="Golden Surprise Box" style="max-width:560px;text-align:center">
   <div class="modal-head"><span class="wow-kicker">RENuka golden moment</span><button class="close" id="closeGoldenSurprise" aria-label="Close surprise">×</button></div>
-  <div class="gift-reveal"><div class="gift-icon" id="giftIcon">🎁</div><h2 id="giftTitle" style="color:#342914;margin:8px 0">Ready for a little surprise?</h2><p id="giftMessage" style="line-height:1.6;margin:0">Tap the button to reveal your Golden Surprise.</p></div>
-  <button class="btn btn-primary" id="revealGoldenGift" type="button">Reveal my surprise ✨</button>
-  <div id="goldenAfterReveal" class="hidden" style="margin-top:14px"><p class="small-note">We never invent coupon codes or promise an unverified discount. Ask the store for an active offer code, then apply it in your cart.</p><a class="btn btn-primary" id="askOfferWhatsApp" href="https://wa.me/919273363111" target="_blank" rel="noopener noreferrer">Ask for today's offer on WhatsApp</a><button class="btn btn-outline" id="openCartForCoupon" type="button" style="margin-left:5px">Go to cart</button></div>
+  <div class="gift-reveal"><div class="gift-icon" id="giftIcon">🎁</div><h2 id="giftTitle" style="color:#342914;margin:8px 0">Today's Golden Quiz</h2><p id="giftMessage" style="line-height:1.6;margin:0">Sign in to unlock today's quiz. A correct answer checks for a real eligible coupon.</p></div>
+  <div id="goldenAuthPanel" style="text-align:left;margin:14px 0">
+    <p class="small-note">Use a customer account. If you are new, create an account with your email and password. Supabase email confirmation may be required.</p>
+    <form id="goldenAuthForm"><div class="field"><label for="goldenEmail">Email address</label><input id="goldenEmail" type="email" autocomplete="username" required maxlength="254" placeholder="you@example.com"></div><div class="field"><label for="goldenPassword">Password</label><input id="goldenPassword" type="password" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="At least 6 characters"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="goldenSignInBtn" type="submit">Sign in</button><button class="btn btn-outline" id="goldenSignUpBtn" type="button">Create account</button><button class="btn btn-outline hidden" id="goldenSignOutBtn" type="button">Sign out</button></div></form>
+    <p class="small-note" id="goldenAuthStatus" aria-live="polite"></p>
+  </div>
+  <div id="goldenQuizPanel" class="hidden" style="text-align:left;margin-top:14px"><h3 id="goldenQuestion" style="margin:8px 0 12px">Loading today's question…</h3><div id="goldenOptions" style="display:grid;gap:8px"></div><button class="btn btn-primary" id="submitGoldenAnswer" type="button" style="margin-top:12px" disabled>Submit answer</button><p id="goldenQuizStatus" class="small-note" aria-live="polite"></p></div>
+  <div id="goldenRewardPanel" class="hidden" style="margin-top:14px"><p id="goldenRewardMessage" class="small-note"></p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" id="applyGoldenReward" type="button">Apply my reward in cart</button><button class="btn btn-outline" id="openCartForCoupon" type="button">Go to cart</button></div></div>
 </section></div>
 <div class="modal-wrap" id="adminModal"><section class="modal" role="dialog" aria-modal="true" aria-label="Store admin">
   <div class="modal-head"><h2>Store admin</h2><button class="close" id="adminClose" aria-label="Close admin">×</button></div>
@@ -205,6 +216,7 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
   "use strict";
   const STORE_WHATSAPP="919273363111"; // +91 92733 63111 — fixed store contact
   const COUPON_API_URL="https://renuka-ai-backend.vercel.app/api/coupons/validate";
+  const GOLDEN_API_URL="https://renuka-ai-backend.vercel.app/api/golden-surprise";
   const KEY_CART="renuka_cart_v1", KEY_SETTINGS="renuka_settings_v1", KEY_ORDERS="renuka_orders_v1";
   const CLOUD_CONFIG=window.RENUKA_SUPABASE_CONFIG||{};
   const cloudReady=!!(window.supabase&&CLOUD_CONFIG.url&&CLOUD_CONFIG.anonKey&&!String(CLOUD_CONFIG.url).includes("YOUR_PROJECT" )&&!String(CLOUD_CONFIG.anonKey).includes("YOUR_SUPABASE"));
@@ -280,9 +292,12 @@ function toDb(p) {
   async function validateCouponOnServer(code){
     const lines=cartLines();
     if(!lines.length)throw new Error("Add products to your cart first.");
+    const sessionResult=db?await db.auth.getSession():{data:{session:null}};
+    const accessToken=sessionResult.data?.session?.access_token;
+    const headers={"Content-Type":"application/json"};if(accessToken)headers.Authorization="Bearer "+accessToken;
     const response=await fetch(COUPON_API_URL,{
       method:"POST",
-      headers:{"Content-Type":"application/json"},
+      headers,
       body:JSON.stringify({code,items:lines.map(({p,qty})=>({id:String(p.id),qty}))})
     });
     let data={};try{data=await response.json()}catch{}
@@ -327,7 +342,7 @@ function toDb(p) {
   function closeCart(){$("cartOverlay").classList.remove("show");$("cartOverlay").setAttribute("aria-hidden","true")}
   $("cartOpen").onclick=openCart;$("cartClose").onclick=closeCart;$("cartOverlay").addEventListener("click",e=>{if(e.target===$("cartOverlay"))closeCart()});
   $("searchInput").addEventListener("input",renderProducts);$("sortSelect").addEventListener("change",renderProducts);
-  $("checkoutForm").addEventListener("submit",e=>{
+  $("checkoutForm").addEventListener("submit",async e=>{
     e.preventDefault();const lines=cartLines();if(!lines.length){toast("Your cart is empty.");return}
     const name=$("customerName").value.trim(),phone=$("customerPhone").value.trim(),address=$("customerAddress").value.trim(),pincode=$("customerPincode").value.trim(),note=$("customerNote").value.trim();
     if(!name||!phone||!address||!/^\d{6}$/.test(pincode)){toast("Enter name, phone, full address and a valid 6-digit PIN code.");return}
@@ -359,13 +374,21 @@ function toDb(p) {
   grandTotal,
   status: "Awaiting order confirmation"
 };
-    orders.unshift(order);persist();
     const message=[`Hello ${settings.name||"Store"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; weight_grams ${x.deliveryCharges*x.qty} g`),"",`Products subtotal: ${money(subtotal)}`,
 ...(appliedCoupon?[`Coupon code: ${appliedCoupon.code} (${appliedCoupon.discount_percent}% off)`,`Coupon discount: -${money(couponDiscount)}`,`Discounted product subtotal: ${money(discountedSubtotal)}`]:[]),
 `Delivery charges (confirm separately): ${money(deliveryChargesTotal)}`,
 `Total before any final postage quote: ${money(grandTotal)}`,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel delivery weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
+    let goldenWhatsAppWindow=null;
+    if(appliedCoupon && String(appliedCoupon.code).startsWith("GOLD-")){
+      goldenWhatsAppWindow=window.open("about:blank","_blank");
+      try{await goldenApi({action:"redeem",code:appliedCoupon.code,order_id:order.id});}
+      catch(error){if(goldenWhatsAppWindow)goldenWhatsAppWindow.close();toast(error.message||"This Golden Surprise reward could not be redeemed.");return;}
+    }
+    orders.unshift(order);persist();
     if(STORE_WHATSAPP && /^\d{8,15}$/.test(STORE_WHATSAPP)){
-      window.open("https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
+      const whatsappUrl="https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(message);
+      if(goldenWhatsAppWindow)goldenWhatsAppWindow.location.href=whatsappUrl;
+      else window.open(whatsappUrl,"_blank","noopener,noreferrer");
       toast("Order request prepared. Send it in WhatsApp.");
     } else {
       const blob=new Blob([message],{type:"text/plain"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`order-${order.id}.txt`;a.click();URL.revokeObjectURL(url);
@@ -477,22 +500,97 @@ function toDb(p) {
   $("magicShowAll").addEventListener("click",()=>{ $("magicBudget").value="";$("magicCategory").value="All";runMagicFinder(true); });
   magicModal.addEventListener("click",e=>{if(e.target===magicModal)closeFeatureModal(magicModal)});
 
-  const surpriseLines=[
-    {title:"A little sparkle for your day!",message:"Your Golden Surprise is a personal invitation to discover something lovely. Ask us which offer is active today."},
-    {title:"Your next find could be a favourite!",message:"Browse the catalogue and ask Renuka Collection about today's available coupon offers."},
-    {title:"A golden moment unlocked!",message:"Your surprise is ready. Contact the store for an active coupon code before applying it in your cart."}
-  ];
-  $("openGoldenSurprise").addEventListener("click",()=>{giftModal.classList.add("show");$("giftTitle").textContent="Ready for a little surprise?";$("giftMessage").textContent="Tap the button to reveal your Golden Surprise.";$("giftIcon").textContent="🎁";$("goldenAfterReveal").classList.add("hidden");$("revealGoldenGift").classList.remove("hidden");});
+  let goldenQuestion=null,goldenSelectedAnswer=null,goldenRewardCode="";
+  function goldenAuthMessage(message){$("goldenAuthStatus").textContent=message||"";}
+  function goldenQuizMessage(message){$("goldenQuizStatus").textContent=message||"";}
+  async function goldenApi(payload){
+    if(!db)throw new Error("Customer accounts are not configured. Please try again later.");
+    const {data,error}=await db.auth.getSession();if(error)throw error;
+    const token=data.session?.access_token;if(!token)throw new Error("Sign in to play today's quiz.");
+    const response=await fetch(GOLDEN_API_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(payload)});
+    let result={};try{result=await response.json()}catch{}
+    if(!response.ok)throw new Error(result.error||"The Golden Quiz service is temporarily unavailable.");
+    return result;
+  }
+  function showGoldenReward(code,message){
+    goldenRewardCode=code||"";$("goldenRewardMessage").textContent=message||"";
+    $("goldenRewardPanel").classList.remove("hidden");
+    $("applyGoldenReward").classList.toggle("hidden",!goldenRewardCode);
+    if(goldenRewardCode){$("couponCodeInput").value=goldenRewardCode;}
+  }
+  function renderGoldenQuestion(result){
+    if(result.alreadyRedeemed){
+      $("goldenQuizPanel").classList.add("hidden");$("goldenRewardPanel").classList.add("hidden");
+      $("giftTitle").textContent="Your Golden reward has been used";$("giftMessage").textContent="This account has already used its Golden Surprise coupon for an order request. Thanks for playing!";return;
+    }
+    if(result.alreadyWon&&result.coupon_code){
+      $("goldenQuizPanel").classList.add("hidden");showGoldenReward(result.coupon_code,"You already unlocked your Golden Surprise reward. Your account can earn only one Golden Surprise coupon. Keep this private code for your account.");return;
+    }
+    if(result.attempted){
+      $("goldenQuizPanel").classList.remove("hidden");$("goldenQuestion").textContent="Today's quiz is complete";$("goldenOptions").innerHTML="";$("submitGoldenAnswer").disabled=true;
+      goldenQuizMessage(result.correct?"You answered correctly, but no eligible coupon was available today. Try again tomorrow.":"Today's attempt has been used. Come back tomorrow for a new question.");return;
+    }
+    goldenQuestion=result;goldenSelectedAnswer=null;$("goldenQuizPanel").classList.remove("hidden");$("goldenRewardPanel").classList.add("hidden");
+    $("goldenQuestion").textContent=result.question;
+    $("goldenOptions").innerHTML=result.options.map((option,index)=>`<label class="golden-answer"><input type="radio" name="goldenAnswer" value="${index}"><span>${safe(option)}</span></label>`).join("");
+    $("goldenOptions").querySelectorAll('input[name="goldenAnswer"]').forEach(input=>input.addEventListener("change",()=>{goldenSelectedAnswer=Number(input.value);$("submitGoldenAnswer").disabled=false;}));
+    $("submitGoldenAnswer").disabled=false;goldenQuizMessage("One attempt per account per India calendar day. A reward is not guaranteed.");
+  }
+  async function loadGoldenQuestion(){
+    $("goldenAuthPanel").classList.remove("hidden");$("goldenQuizPanel").classList.add("hidden");$("goldenRewardPanel").classList.add("hidden");
+    const {data}=await db.auth.getSession();const session=data.session;
+    if(!session){$("goldenSignInBtn").classList.remove("hidden");$("goldenSignUpBtn").classList.remove("hidden");$("goldenSignOutBtn").classList.add("hidden");goldenAuthMessage("Sign in or create a customer account to continue.");return;}
+    $("goldenSignInBtn").classList.add("hidden");$("goldenSignUpBtn").classList.add("hidden");$("goldenSignOutBtn").classList.remove("hidden");
+    goldenAuthMessage("Signed in as "+(session.user.email||"customer")+". Loading today's quiz…");
+    try{const result=await goldenApi({action:"question"});goldenAuthMessage("Customer account verified.");renderGoldenQuestion(result);}
+    catch(error){goldenAuthMessage(error.message||"Could not load the quiz.");}
+  }
+  $("goldenAuthForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(!db){goldenAuthMessage("Supabase is not configured.");return;}
+    const email=$("goldenEmail").value.trim(),password=$("goldenPassword").value;
+    $("goldenSignInBtn").disabled=true;$("goldenSignInBtn").textContent="Signing in…";
+    try{const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;await loadGoldenQuestion();}
+    catch(error){goldenAuthMessage(error.message||"Sign-in failed. Check your email and password.");}
+    finally{$("goldenSignInBtn").disabled=false;$("goldenSignInBtn").textContent="Sign in";}
+  });
+  $("goldenSignUpBtn").addEventListener("click",async()=>{
+    if(!db){goldenAuthMessage("Supabase is not configured.");return;}
+    const email=$("goldenEmail").value.trim(),password=$("goldenPassword").value;
+    if(!email||password.length<6){goldenAuthMessage("Enter a valid email and a password of at least 6 characters.");return;}
+    $("goldenSignUpBtn").disabled=true;$("goldenSignUpBtn").textContent="Creating…";
+    try{const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+      if(data.session){goldenAuthMessage("Account created. You are signed in.");await loadGoldenQuestion();}
+      else goldenAuthMessage("Account created. Check your email for the confirmation link, then return here and sign in.");
+    }catch(error){goldenAuthMessage(error.message||"Could not create account.");}
+    finally{$("goldenSignUpBtn").disabled=false;$("goldenSignUpBtn").textContent="Create account";}
+  });
+  $("goldenSignOutBtn").addEventListener("click",async()=>{if(db)await db.auth.signOut();goldenRewardCode="";goldenAuthMessage("Signed out.");await loadGoldenQuestion();});
+  $("openGoldenSurprise").addEventListener("click",async()=>{
+    giftModal.classList.add("show");$("giftTitle").textContent="Today's Golden Quiz";$("giftMessage").textContent="Sign in and solve today's question. A real reward is awarded only if an eligible coupon exists.";$("giftIcon").textContent="🎁";
+    $("goldenRewardPanel").classList.add("hidden");$("goldenQuizPanel").classList.add("hidden");goldenRewardCode="";
+    if(db)await loadGoldenQuestion();else goldenAuthMessage("Customer accounts are unavailable until Supabase is configured.");
+  });
   $("closeGoldenSurprise").addEventListener("click",()=>closeFeatureModal(giftModal));
   giftModal.addEventListener("click",e=>{if(e.target===giftModal)closeFeatureModal(giftModal)});
-  $("revealGoldenGift").addEventListener("click",()=>{
-    const gift=surpriseLines[Math.floor(Math.random()*surpriseLines.length)];
-    $("giftIcon").textContent="✨🎁✨";$("giftTitle").textContent=gift.title;$("giftMessage").textContent=gift.message;
-    $("askOfferWhatsApp").href="https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent("Hello Renuka Collection! I opened the Golden Surprise Box. Please tell me if there is an active coupon offer today.");
-    $("goldenAfterReveal").classList.remove("hidden");$("revealGoldenGift").classList.add("hidden");
+  $("submitGoldenAnswer").addEventListener("click",async()=>{
+    if(!Number.isInteger(goldenSelectedAnswer)||!goldenQuestion)return;
+    const button=$("submitGoldenAnswer");button.disabled=true;button.textContent="Checking…";
+    try{
+      const result=await goldenApi({action:"answer",answer:goldenSelectedAnswer});
+      $("goldenOptions").querySelectorAll("input").forEach(input=>input.disabled=true);
+      if(result.alreadyRedeemed){$("goldenQuizPanel").classList.add("hidden");$("goldenRewardPanel").classList.add("hidden");$("giftTitle").textContent="Reward already used";$("giftMessage").textContent="This account has already used its Golden Surprise reward for an order request.";goldenQuizMessage("");}
+      else if(result.alreadyWon&&result.coupon_code){showGoldenReward(result.coupon_code,"Your account already has its one Golden Surprise coupon. Your private reward code is ready.");goldenQuizMessage("Reward found for this account.");}
+      else if(result.correct&&result.coupon_code){showGoldenReward(result.coupon_code,`Correct! You unlocked a ${result.discount_percent}% Golden Surprise coupon. It is linked to your account and must not be shared.`);goldenQuizMessage("Answer correct — reward unlocked!");}
+      else if(result.correct&&result.noEligibleCoupon){goldenQuizMessage("Correct answer! Unfortunately, no active eligible coupon below 30% is available today. No coupon has been awarded. Try tomorrow.");}
+      else goldenQuizMessage("Not quite! Today's attempt is complete. Come back tomorrow for another quiz.");
+      button.textContent="Answer checked";
+    }catch(error){goldenQuizMessage(error.message||"Could not check your answer. Try again.");button.disabled=false;button.textContent="Submit answer";}
   });
-  $("openCartForCoupon").addEventListener("click",()=>{closeFeatureModal(giftModal);$("cartOverlay").classList.add("show");$("cartOverlay").setAttribute("aria-hidden","false");setTimeout(()=>$("couponCodeInput").focus(),100);});
-
+  $("applyGoldenReward").addEventListener("click",async()=>{
+    if(!goldenRewardCode)return;
+    closeFeatureModal(giftModal);openCart();$("couponCodeInput").value=goldenRewardCode;await applyCouponFromCart();
+  });
+  $("openCartForCoupon").addEventListener("click",()=>{closeFeatureModal(giftModal);openCart();setTimeout(()=>$("couponCodeInput").focus(),100);});
   $("year").textContent=new Date().getFullYear();setStoreName();renderFilters();renderProducts();renderCart();loadProducts();
   if(!cloudReady){console.warn("Renuka Collection: configure supabase-config.js before using cloud admin.");const n=document.createElement("div");n.className="notice";n.style.maxWidth="1116px";n.style.margin="14px auto";n.innerHTML="<strong>Setup required:</strong> Cloud storage is not connected yet. The store will use demo products until you configure <code>supabase-config.js</code>. Follow <code>SETUP.md</code> before publishing.";document.querySelector(".hero").after(n)}
 })();
