@@ -54,6 +54,25 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
 .coupon-summary{display:grid;gap:7px;margin:12px 0;padding:12px;background:#f7f8f9;border-radius:10px;font-size:14px}
 .coupon-summary-row{display:flex;justify-content:space-between;gap:10px}
 .coupon-saving{color:#087443;font-weight:800}
+
+/* WOW FEATURES: Magic Finder + Golden Surprise */
+.wow-section{max-width:1160px;margin:20px auto 10px;padding:0 22px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.wow-card{position:relative;overflow:hidden;border-radius:20px;padding:23px;background:linear-gradient(135deg,#202127,#34363b);color:#fff;box-shadow:0 12px 32px #20212716;border:1px solid #d8c28a}
+.wow-card.surprise{background:radial-gradient(circle at 85% 15%,#6e5422 0,transparent 35%),linear-gradient(135deg,#191919,#3b3020)}
+.wow-kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#e9d39b;font-weight:800}
+.wow-card h2{font-size:clamp(20px,3vw,27px);margin:10px 0 8px;color:#fff}
+.wow-card p{color:#e8e4da;line-height:1.55;font-size:13px;max-width:440px;margin:0 0 16px}
+.wow-card .btn{background:#e7ce8d;color:#242017;border:0}
+.wow-card .wow-emoji{position:absolute;right:18px;top:16px;font-size:47px;filter:drop-shadow(0 7px 8px #0005)}
+.wow-modal-content{width:min(760px,100%)}
+.wow-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}
+.wow-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.wow-result{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;min-width:0}
+.wow-result .emoji{font-size:30px}.wow-result strong{display:block;font-size:13px;overflow-wrap:anywhere}.wow-result small{display:block;color:var(--muted);margin:4px 0 7px}.wow-result button{padding:7px 10px;border-radius:8px;background:#34363b;color:#f6d889;font-weight:800}
+.gift-reveal{border:1px solid #e8d39b;background:linear-gradient(135deg,#fffaf0,#f6edda);border-radius:15px;padding:18px;margin:16px 0;color:#342914;text-align:center}
+.gift-icon{font-size:64px;display:inline-block;animation:gift-bob 1.8s ease-in-out infinite}
+@keyframes gift-bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)}}
+@media(max-width:650px){.wow-section{grid-template-columns:1fr;padding:0 15px}.wow-card{padding:21px}.wow-controls,.wow-results{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -76,7 +95,24 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
     <p>Discover useful craft supplies, creative essentials, and lovely everyday finds.</p>
     <button class="btn" type="button" onclick="document.getElementById('productsTitle').scrollIntoView({behavior:'smooth'})">Explore products ↓</button>
   </div>
-</section> <main class="container">
+</section>
+<section class="wow-section" aria-label="Special shopping features">
+  <article class="wow-card">
+    <div class="wow-emoji" aria-hidden="true">✨</div>
+    <div class="wow-kicker">Personal shopping helper</div>
+    <h2>Renuka Magic Finder</h2>
+    <p>Tell us what you need and your budget. We'll find matching products from the store catalogue.</p>
+    <button class="btn" type="button" id="openMagicFinder">Find my products ✨</button>
+  </article>
+  <article class="wow-card surprise">
+    <div class="wow-emoji" aria-hidden="true">🎁</div>
+    <div class="wow-kicker">A little mystery</div>
+    <h2>Golden Surprise Box</h2>
+    <p>Open a golden surprise, then ask the store about today's available offer. Only valid store-issued coupon codes can discount your cart.</p>
+    <button class="btn" type="button" id="openGoldenSurprise">Open your surprise 🎁</button>
+  </article>
+</section>
+<main class="container">
   <div class="section-head"><div><h2 id="productsTitle">Shop our products</h2><div class="muted" style="font-size:13px;margin-top:5px" id="productCount">Browse available items</div></div><select id="sortSelect" class="btn btn-outline" aria-label="Sort products"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="az">Name: A to Z</option></select></div>
   <div class="filters" id="categoryFilters"></div>
   <div class="product-grid" id="productGrid"></div>
@@ -107,6 +143,22 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
   </form><p class="small-note">This sends an order request, not a paid order. Postage is calculated separately using packed  and the <a href="https://www.indiapost.gov.in/calculate-postage" target="_blank" rel="noopener">official India Post postage calculator</a>. UPI payment happens outside this website after you receive the final quote. Never pay before confirming the amount with the store.</p></div>
 </aside></div>
 
+<div class="modal-wrap" id="magicFinderModal"><section class="modal wow-modal-content" role="dialog" aria-modal="true" aria-label="Renuka Magic Finder">
+  <div class="modal-head"><h2>✨ Renuka Magic Finder</h2><button class="close" id="closeMagicFinder" aria-label="Close finder">×</button></div>
+  <p class="muted">Choose a category and maximum budget. Results come from the products currently loaded in the store.</p>
+  <div class="wow-controls">
+    <div class="field"><label for="magicCategory">What are you shopping for?</label><select id="magicCategory"><option value="All">Any category</option></select></div>
+    <div class="field"><label for="magicBudget">Maximum budget (₹)</label><input id="magicBudget" type="number" min="0" step="1" placeholder="e.g. 300"></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="runMagicFinder" type="button">Find matches</button><button class="btn btn-outline" id="magicShowAll" type="button">Show all products</button></div>
+  <div id="magicFinderResults" class="wow-results" aria-live="polite"><p class="muted">Choose your preferences and tap “Find matches”.</p></div>
+</section></div>
+<div class="modal-wrap" id="goldenSurpriseModal"><section class="modal" role="dialog" aria-modal="true" aria-label="Golden Surprise Box" style="max-width:520px;text-align:center">
+  <div class="modal-head"><span class="wow-kicker">RENuka golden moment</span><button class="close" id="closeGoldenSurprise" aria-label="Close surprise">×</button></div>
+  <div class="gift-reveal"><div class="gift-icon" id="giftIcon">🎁</div><h2 id="giftTitle" style="color:#342914;margin:8px 0">Ready for a little surprise?</h2><p id="giftMessage" style="line-height:1.6;margin:0">Tap the button to reveal your Golden Surprise.</p></div>
+  <button class="btn btn-primary" id="revealGoldenGift" type="button">Reveal my surprise ✨</button>
+  <div id="goldenAfterReveal" class="hidden" style="margin-top:14px"><p class="small-note">We never invent coupon codes or promise an unverified discount. Ask the store for an active offer code, then apply it in your cart.</p><a class="btn btn-primary" id="askOfferWhatsApp" href="https://wa.me/919273363111" target="_blank" rel="noopener noreferrer">Ask for today's offer on WhatsApp</a><button class="btn btn-outline" id="openCartForCoupon" type="button" style="margin-left:5px">Go to cart</button></div>
+</section></div>
 <div class="modal-wrap" id="adminModal"><section class="modal" role="dialog" aria-modal="true" aria-label="Store admin">
   <div class="modal-head"><h2>Store admin</h2><button class="close" id="adminClose" aria-label="Close admin">×</button></div>
   <div id="adminLogin"><p class="muted">Sign in with the administrator account created in Supabase. Do not share your password.</p><form id="loginForm"><div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" required placeholder="admin@example.com"></div><div class="field"><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" required placeholder="Supabase account password"></div><button class="btn btn-primary" type="submit">Sign in securely</button></form><p class="small-note">Only user IDs added to the Supabase <code>admin_users</code> table can manage products. Client-side visibility is not the security boundary; database policies enforce access.</p></div>
@@ -396,6 +448,51 @@ function toDb(p) {
   $("searchOrdersBtn").onclick=()=>{if(!adminUnlocked)return;const q=$("orderPhoneSearch").value.replace(/\D/g,"");const found=orders.filter(o=>o.phone.replace(/\D/g,"").includes(q)&&q);$("ordersResults").innerHTML=found.length?found.map(o=>`<div class="order-card"><div style="display:flex;justify-content:space-between;gap:8px"><strong>${safe(o.id)}</strong><span class="badge">Local record</span></div><p><strong>${safe(o.name)}</strong> · ${safe(o.phone)}</p><p>${safe(o.address)}</p><p>${o.items.map(x=>`${safe(x.name)} × ${x.qty}`).join("<br>")}</p><p>PIN: ${safe(o.pincode||"")} · Item deliveryCharges: ${Number(o.itemDeliveryCharges||0)} g · Status: ${safe(o.status||"")}</p><strong>Products subtotal: ${money(o.subtotal||o.total||0)}</strong><p class="muted">${new Date(o.date).toLocaleString()}</p></div>`).join(""):`<p class="muted">No local orders found for that phone number. Only orders placed in this browser can appear here.</p>`};
   $("exportDataBtn").onclick=()=>{if(!adminUnlocked)return;const data={products,settings,orders};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="renuka-store-backup.json";a.click();URL.revokeObjectURL(url);toast("Local data exported.")};
   document.querySelectorAll("[data-feedback]").forEach(b=>b.addEventListener("click",()=>{const msg=`Renuka Collection website feedback: ${b.dataset.feedback}`;window.open("https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(msg),"_blank","noopener,noreferrer")}));
+  // Renuka Magic Finder: uses the existing live product array and existing cart function.
+  const magicModal=$("magicFinderModal"), giftModal=$("goldenSurpriseModal");
+  function closeFeatureModal(el){el.classList.remove("show");}
+  function refreshMagicCategories(){
+    const select=$("magicCategory"); if(!select)return;
+    const current=select.value||"All";
+    select.innerHTML='<option value="All">Any category</option>'+[...new Set(products.map(p=>p.category).filter(Boolean))].sort().map(c=>`<option value="${safe(c)}">${safe(c)}</option>`).join("");
+    if([...select.options].some(o=>o.value===current))select.value=current;
+  }
+  function renderMagicResults(list){
+    const host=$("magicFinderResults");
+    if(!list.length){host.innerHTML='<div class="empty" style="grid-column:1/-1">No matches found. Try a higher budget or another category.</div>';return;}
+    host.innerHTML=list.slice(0,12).map(p=>`<article class="wow-result"><div class="emoji">${safe(p.emoji||"🛍️")}</div><div style="min-width:0;flex:1"><strong>${safe(p.name)}</strong><small>${safe(p.category||"Other")} · ${money(p.price)}</small><button type="button" data-magic-add="${safe(p.id)}">+ Add to cart</button></div></article>`).join("");
+    host.querySelectorAll("[data-magic-add]").forEach(b=>b.addEventListener("click",()=>{addToCart(b.dataset.magicAdd);b.textContent="Added ✓";b.disabled=true;}));
+  }
+  function runMagicFinder(showAll=false){
+    const category=$("magicCategory").value;
+    const raw=$("magicBudget").value.trim();
+    const budget=raw===""?Infinity:Number(raw);
+    if(!showAll&&raw!==""&&(!Number.isFinite(budget)||budget<0)){toast("Enter a valid budget amount.");return;}
+    const list=products.filter(p=>(category==="All"||p.category===category)&&Number(p.price)>=0&&Number(p.price)<=budget).sort((a,b)=>Number(a.price)-Number(b.price));
+    renderMagicResults(list);
+  }
+  $("openMagicFinder").addEventListener("click",()=>{refreshMagicCategories();magicModal.classList.add("show");runMagicFinder(true);});
+  $("closeMagicFinder").addEventListener("click",()=>closeFeatureModal(magicModal));
+  $("runMagicFinder").addEventListener("click",()=>runMagicFinder(false));
+  $("magicShowAll").addEventListener("click",()=>{ $("magicBudget").value="";$("magicCategory").value="All";runMagicFinder(true); });
+  magicModal.addEventListener("click",e=>{if(e.target===magicModal)closeFeatureModal(magicModal)});
+
+  const surpriseLines=[
+    {title:"A little sparkle for your day!",message:"Your Golden Surprise is a personal invitation to discover something lovely. Ask us which offer is active today."},
+    {title:"Your next find could be a favourite!",message:"Browse the catalogue and ask Renuka Collection about today's available coupon offers."},
+    {title:"A golden moment unlocked!",message:"Your surprise is ready. Contact the store for an active coupon code before applying it in your cart."}
+  ];
+  $("openGoldenSurprise").addEventListener("click",()=>{giftModal.classList.add("show");$("giftTitle").textContent="Ready for a little surprise?";$("giftMessage").textContent="Tap the button to reveal your Golden Surprise.";$("giftIcon").textContent="🎁";$("goldenAfterReveal").classList.add("hidden");$("revealGoldenGift").classList.remove("hidden");});
+  $("closeGoldenSurprise").addEventListener("click",()=>closeFeatureModal(giftModal));
+  giftModal.addEventListener("click",e=>{if(e.target===giftModal)closeFeatureModal(giftModal)});
+  $("revealGoldenGift").addEventListener("click",()=>{
+    const gift=surpriseLines[Math.floor(Math.random()*surpriseLines.length)];
+    $("giftIcon").textContent="✨🎁✨";$("giftTitle").textContent=gift.title;$("giftMessage").textContent=gift.message;
+    $("askOfferWhatsApp").href="https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent("Hello Renuka Collection! I opened the Golden Surprise Box. Please tell me if there is an active coupon offer today.");
+    $("goldenAfterReveal").classList.remove("hidden");$("revealGoldenGift").classList.add("hidden");
+  });
+  $("openCartForCoupon").addEventListener("click",()=>{closeFeatureModal(giftModal);$("cartOverlay").classList.add("show");$("cartOverlay").setAttribute("aria-hidden","false");setTimeout(()=>$("couponCodeInput").focus(),100);});
+
   $("year").textContent=new Date().getFullYear();setStoreName();renderFilters();renderProducts();renderCart();loadProducts();
   if(!cloudReady){console.warn("Renuka Collection: configure supabase-config.js before using cloud admin.");const n=document.createElement("div");n.className="notice";n.style.maxWidth="1116px";n.style.margin="14px auto";n.innerHTML="<strong>Setup required:</strong> Cloud storage is not connected yet. The store will use demo products until you configure <code>supabase-config.js</code>. Follow <code>SETUP.md</code> before publishing.";document.querySelector(".hero").after(n)}
 })();
