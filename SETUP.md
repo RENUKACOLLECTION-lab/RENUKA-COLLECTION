@@ -33,3 +33,11 @@ This package updates the store so products and product images added from Admin a
 - If products load but admin changes fail, verify the signed-in user UUID exists in `admin_users` and that you ran the complete SQL script.
 - If image upload fails, check that the `product-images` bucket and its storage policies exist and the file is JPG/PNG/WebP under 8 MB.
 - Open browser DevTools → Console for detailed errors. Never share passwords or secret keys in screenshots.
+
+## Admin dashboard upgrade (separate page)
+
+- Upload `admin.html` to the same GitHub Pages folder as `index.html` and `supabase-config.js`.
+- The admin page checks Supabase Auth and requires a matching user ID in `public.admin_users`. Hiding the link is not the security boundary; Supabase RLS and the Vercel admin API enforce access.
+- Before using persistent orders and the quiz manager, review and run `admin-upgrade-migration.sql` in Supabase SQL Editor. It creates new private tables and corrects the old `delivery_charges` check constraint without deleting existing products.
+- Deploy the included Vercel backend files from the backend repository. Keep the existing `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` only in Vercel Environment Variables. Never put service-role credentials in the website repository.
+- After deployment, test a customer order request, admin order search/status update, product changes, coupon operations, and quiz question editing before announcing the update.
