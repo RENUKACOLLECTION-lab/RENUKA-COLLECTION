@@ -87,7 +87,7 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
   <div class="head-inner">
     <div class="brand"><div class="logo">R</div><div><h1 id="storeNameHeader">Renuka Collection</h1><small>Little things, lovely finds</small></div></div>
     <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search products..." aria-label="Search products"></div>
-    <div class="head-actions"><button class="btn btn-light admin-open" id="adminOpen">Admin</button><button class="btn btn-primary cart-btn" id="cartOpen">🛒 Cart <span id="cartCount">0</span></button></div>
+    <div class="head-actions"><button class="btn btn-light admin-open" id="adminOpen" style="display:none" aria-hidden="true" tabindex="-1">Admin</button><button class="btn btn-primary cart-btn" id="cartOpen">🛒 Cart <span id="cartCount">0</span></button></div>
   </div>
 </header>
 <section class="hero" aria-label="Renuka Collection welcome banner">
@@ -216,6 +216,7 @@ body{background:linear-gradient(180deg,#f4f5f6 0%,#eceef0 100%)}
   const STORE_WHATSAPP="919273363111"; // +91 92733 63111 — fixed store contact
   const COUPON_API_URL="https://renuka-ai-backend.vercel.app/api/coupons/validate";
   const GOLDEN_API_URL="https://renuka-ai-backend.vercel.app/api/golden-surprise";
+  const ORDER_API_URL="https://renuka-ai-backend.vercel.app/api/orders/create";
   const KEY_CART="renuka_cart_v1", KEY_SETTINGS="renuka_settings_v1", KEY_ORDERS="renuka_orders_v1";
   const CLOUD_CONFIG=window.RENUKA_SUPABASE_CONFIG||{};
   const cloudReady=!!(window.supabase&&CLOUD_CONFIG.url&&CLOUD_CONFIG.anonKey&&!String(CLOUD_CONFIG.url).includes("YOUR_PROJECT" )&&!String(CLOUD_CONFIG.anonKey).includes("YOUR_SUPABASE"));
@@ -351,32 +352,19 @@ function toDb(p) {
     const discountedSubtotal=Math.max(0,subtotal-couponDiscount);
     const deliveryChargesTotal = lines.reduce((sum,item)=>sum+Number(item.p.deliveryCharges||0)*item.qty,0);
     const grandTotal=discountedSubtotal+deliveryChargesTotal;
-    const order = {
-  id: "RC" + Date.now().toString().slice(-8),
-  date: new Date().toISOString(),
-  name,
-  phone,
-  address,
-  pincode,
-  note,
-  items: lines.map(x => ({
-    name: x.p.name,
-    price: x.p.price,
-    qty: x.qty,
-    deliveryCharges: Number(x.p.deliveryCharges || 0)
-  })),
-  subtotal,
-  couponCode: appliedCoupon?appliedCoupon.code:"",
-  couponDiscount,
-  discountedSubtotal,
-  deliveryChargesTotal,
-  grandTotal,
-  status: "Awaiting order confirmation"
-};
-    const message=[`Hello ${settings.name||"Store"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; weight_grams ${x.deliveryCharges*x.qty} g`),"",`Products subtotal: ${money(subtotal)}`,
-...(appliedCoupon?[`Coupon code: ${appliedCoupon.code} (${appliedCoupon.discount_percent}% off)`,`Coupon discount: -${money(couponDiscount)}`,`Discounted product subtotal: ${money(discountedSubtotal)}`]:[]),
-`Delivery charges (confirm separately): ${money(deliveryChargesTotal)}`,
-`Total before any final postage quote: ${money(grandTotal)}`,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel delivery weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
+    let accessToken="";
+    if(db){try{const {data:{session}}=await db.auth.getSession();accessToken=session?.access_token||"";}catch{}}
+    let recorded;
+    try{
+      const headers={"Content-Type":"application/json"};if(accessToken)headers.Authorization="Bearer "+accessToken;
+      const saved=await fetch(ORDER_API_URL,{method:"POST",headers,body:JSON.stringify({name,phone,address,pincode,note,items:lines.map(x=>({id:String(x.p.id),qty:x.qty})),coupon_code:appliedCoupon?.code||""})});
+      const data=await saved.json().catch(()=>({}));if(!saved.ok||!data.order)throw new Error(data.error||"Could not save the order request.");recorded=data.order;
+    }catch(err){toast(err.message||"Order recording failed. Please try again.");return;}
+    const order={id:recorded.id,date:recorded.created_at||new Date().toISOString(),name,phone,address,pincode,note,items:(recorded.items||[]).map(x=>({id:x.id,name:x.name,price:Number(x.price),qty:Number(x.qty),deliveryCharges:Number(x.delivery_charges||0)})),subtotal:Number(recorded.subtotal),couponCode:recorded.coupon_code||"",couponDiscount:Number(recorded.coupon_discount||0),discountedSubtotal:Number(recorded.discounted_subtotal),deliveryChargesTotal:Number(recorded.delivery_charges_total),grandTotal:Number(recorded.grand_total),status:recorded.status||"Awaiting order confirmation"};
+    const message=[`Hello ${settings.name||"Renuka Collection"}! I would like to request an order and postage quote.`,`Order ID: ${order.id}`,"",...order.items.map(x=>`${x.name} x ${x.qty} — ${money(x.price*x.qty)}; configured delivery charge ${money(x.deliveryCharges*x.qty)}`),"",`Products subtotal: ${money(order.subtotal)}`,
+...(order.couponCode?[`Coupon code: ${order.couponCode}`,`Coupon discount: -${money(order.couponDiscount)}`,`Discounted product subtotal: ${money(order.discountedSubtotal)}`]:[]),
+`Configured delivery charges: ${money(order.deliveryChargesTotal)}`,
+`Total before final postage quote: ${money(order.grandTotal)}`,`Destination PIN code: ${pincode}`,`Full address: ${address}`,`Customer name: ${name}`,`Phone: ${phone}`,note?`Note: ${note}`:"","Please confirm availability, packed parcel weight, available India Post service and exact postage. I will pay the confirmed total separately by UPI. Please send the UPI payment details after confirming the quote."].filter(Boolean).join("\n");
     let goldenWhatsAppWindow=null;
     if(appliedCoupon && String(appliedCoupon.code).startsWith("GOLD-")){
       goldenWhatsAppWindow=window.open("about:blank","_blank");
@@ -771,7 +759,7 @@ function toDb(p) {
 
   <div id="renuka-ai-messages" aria-live="polite">
     <div class="renuka-ai-bubble bot">
-      Hello! 👋 I'm Renuka AI. Ask me about products, prices, or craft supplies.
+      Hello! 👋 I'm Renuka AI, your Renuka Collection customer-care assistant. Ask about products, ordering, delivery steps, or general craft and tailoring questions.
     </div>
   </div>
 
@@ -779,7 +767,7 @@ function toDb(p) {
     <input id="renuka-ai-input"
            type="text"
            maxlength="1200"
-           placeholder="Ask about a product..."
+           placeholder="Ask about products, crafts, orders, or store info..."
            aria-label="Your message"
            autocomplete="off"
            required>
